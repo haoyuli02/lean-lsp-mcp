@@ -12,7 +12,7 @@ from mcp.server.fastmcp import Context
 from mcp.types import ToolAnnotations
 from pydantic import Field
 
-from lean_lsp_mcp import server
+from lean_lsp_mcp import config, server
 from lean_lsp_mcp.client_utils import (
     get_path_policy,
     infer_project_path,
@@ -111,7 +111,7 @@ def run_code(
 
         client.open_file(rel_path)
         opened_file = True
-        raw_diagnostics = client.get_diagnostics(rel_path, inactivity_timeout=15.0)
+        raw_diagnostics = client.get_diagnostics(rel_path, inactivity_timeout=config.run_code_inactivity_timeout())
         check_lsp_response(raw_diagnostics, "get_diagnostics")
     finally:
         if opened_file:
@@ -196,7 +196,7 @@ def verify_theorem(
         )
         client.update_file(rel_path, [change])
         raw = client.get_diagnostics(
-            rel_path, start_line=appended_line, inactivity_timeout=120.0
+            rel_path, start_line=appended_line, inactivity_timeout=config.run_code_axiom_inactivity_timeout()
         )
         check_lsp_response(raw, "get_diagnostics")
 

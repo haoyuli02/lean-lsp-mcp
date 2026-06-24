@@ -9,7 +9,7 @@ from mcp.server.fastmcp import Context
 from mcp.types import ToolAnnotations
 from pydantic import Field
 
-from lean_lsp_mcp import server
+from lean_lsp_mcp import config, server
 from lean_lsp_mcp.models import (
     CodeAction,
     CodeActionEdit,
@@ -122,7 +122,7 @@ def diagnostic_messages(
         rel_path,
         start_line=start_line_0,
         end_line=end_line_0,
-        inactivity_timeout=15.0,
+        inactivity_timeout=config.diag_inactivity_timeout(),
     )
 
     return server._process_diagnostics(
@@ -157,7 +157,7 @@ def code_actions(
 
     # Get diagnostics on line to discover code action ranges
     diags = client.get_diagnostics(
-        rel_path, start_line=line - 1, end_line=line - 1, inactivity_timeout=15.0
+        rel_path, start_line=line - 1, end_line=line - 1, inactivity_timeout=config.diag_inactivity_timeout()
     )
 
     # Query code actions for each diagnostic's range, dedup by title

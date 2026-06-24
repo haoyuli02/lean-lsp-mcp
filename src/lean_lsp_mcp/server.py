@@ -815,7 +815,7 @@ def _get_goal_response(
     except FuturesTimeoutError:
         pass
 
-    client.get_diagnostics(rel_path, inactivity_timeout=30.0)
+    client.get_diagnostics(rel_path, inactivity_timeout=config.goal_inactivity_timeout())
 
     try:
         return client.get_goal(rel_path, line, column)

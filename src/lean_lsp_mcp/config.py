@@ -36,6 +36,17 @@ REPL_TIMEOUT_ENV = "LEAN_REPL_TIMEOUT"
 REPL_MEM_MB_ENV = "LEAN_REPL_MEM_MB"
 STATE_SEARCH_URL_ENV = "LEAN_STATE_SEARCH_URL"
 HAMMER_URL_ENV = "LEAN_HAMMER_URL"
+# LSP inactivity timeouts (seconds, float).  Override the per-call inactivity
+# windows the server passes to `client.get_diagnostics(...)`.  On a very large
+# Lean file an elaboration legitimately takes several minutes; if the worker
+# does not emit LSP progress notifications during that time, the old hardcoded
+# 15s / 30s defaults killed the call, leading to repeated worker restarts and
+# zero progress.  These knobs let callers raise the window to whatever fits
+# their workload; the existing tight defaults are preserved when unset.
+DIAG_INACTIVITY_TIMEOUT_ENV = "LEAN_LSP_DIAG_INACTIVITY_TIMEOUT"
+GOAL_INACTIVITY_TIMEOUT_ENV = "LEAN_LSP_GOAL_INACTIVITY_TIMEOUT"
+RUN_CODE_INACTIVITY_TIMEOUT_ENV = "LEAN_LSP_RUN_CODE_INACTIVITY_TIMEOUT"
+RUN_CODE_AXIOM_INACTIVITY_TIMEOUT_ENV = "LEAN_LSP_RUN_CODE_AXIOM_INACTIVITY_TIMEOUT"
 
 # --- Default backends (the shared public services) ---
 DEFAULT_LOOGLE_URL = "https://loogle.lean-lang.org"
@@ -158,3 +169,49 @@ def repl_timeout() -> int:
 
 def repl_mem_mb() -> int:
     return int(os.environ.get(REPL_MEM_MB_ENV, "8192"))
+
+
+# --- LSP inactivity timeouts ---
+def _float_env(name: str, default: float) -> float:
+    raw = os.environ.get(name)
+    if raw is None or raw.strip() == "":
+        return default
+    try:
+        value = float(raw)
+    except ValueError:
+        logger.warning("Invalid %s=%s, defaulting to %s.", name, raw, default)
+        return default
+    if value <= 0:
+        logger.warning("Invalid %s=%s (must be > 0), defaulting to %s.", name, raw, default)
+        return default
+    return value
+
+
+def diag_inactivity_timeout() -> float:
+    """Inactivity timeout (s) for the `lean_diagnostic_messages` / `lean_code_actions`
+    paths.  Upstream default is 15.0 — too short for large files where the
+    elaborator can be CPU-busy for minutes without LSP progress notifications,
+    leading to spurious LSP timeouts and worker restarts.
+    """
+    return _float_env(DIAG_INACTIVITY_TIMEOUT_ENV, 15.0)
+
+
+def goal_inactivity_timeout() -> float:
+    """Inactivity timeout (s) for the cold-file `get_goal` fallback that drives a
+    full-file elaboration via `get_diagnostics`.  Upstream default 30.0.
+    """
+    return _float_env(GOAL_INACTIVITY_TIMEOUT_ENV, 30.0)
+
+
+def run_code_inactivity_timeout() -> float:
+    """Inactivity timeout (s) for the `lean_run_code` diagnostics fetch.
+    Upstream default 15.0.
+    """
+    return _float_env(RUN_CODE_INACTIVITY_TIMEOUT_ENV, 15.0)
+
+
+def run_code_axiom_inactivity_timeout() -> float:
+    """Inactivity timeout (s) for the axiom-check step of `lean_run_code`.
+    Upstream default 120.0.
+    """
+    return _float_env(RUN_CODE_AXIOM_INACTIVITY_TIMEOUT_ENV, 120.0)
